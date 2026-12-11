@@ -1,0 +1,60 @@
+# Detay Alüminyum masaüstü uygulaması paketleme ayarları.
+# Sürüm çıkarmak: package.json "version" artır, sonra `v<sürüm>` etiketi it
+# (.github/workflows/surum.yml derler, GitHub sürümüne yükler; panel /indir oradan sunar).
+appId: com.hasdetayaluminyum.panel
+# Dosya ve çalıştırılabilir adı ASCII olmalı: "ü" içeren adla Mac'te Electron açılışta çöküyor
+# (yardımcı süreçler bulunamıyor). Ekranda görünen ad aşağıda ayrıca verilir.
+productName: Detay
+copyright: © Detay Alüminyum
+directories:
+  output: dist
+  buildResources: build
+files:
+  - src/**/*
+  - package.json
+asar: true
+
+mac:
+  category: public.app-category.business
+  extendInfo:
+    CFBundleDisplayName: Detay Alüminyum
+  icon: build/icon-mac.png
+  # Apple Silicon ve Intel tek dosyada
+  target:
+    - target: dmg
+      arch: universal
+    # Otomatik güncelleme zip dosyasını indirir
+    - target: zip
+      arch: universal
+  artifactName: Detay-Aluminyum-${version}-mac.${ext}
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  # Noterleme: APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID ortam değişkenleri
+  notarize: true
+dmg:
+  title: Detay Alüminyum
+  writeUpdateInfo: false
+
+win:
+  icon: build/icon.ico
+  target:
+    - target: nsis
+      arch: x64
+  artifactName: Detay-Aluminyum-${version}-windows.${ext}
+nsis:
+  # Slack gibi: tek tıkla kullanıcı klasörüne kurulur, yönetici şifresi istemez, kurulunca açılır
+  oneClick: true
+  perMachine: false
+  runAfterFinish: true
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: Detay Alüminyum
+  deleteAppDataOnUninstall: false
+
+# Güncelleme denetimi panelin indirme adresinden yapılır (latest.yml / latest-mac.yml).
+# Dosyaları bu araç yüklemez (--publish never); iş akışı GitHub sürümüne yükler.
+publish:
+  provider: generic
+  url: https://panel.hasdetayaluminyum.com/indir/dosya

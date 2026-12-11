@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <title>Detay Alüminyum</title>
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'" />
+    <style>
+      :root {
+        --bg: #f2f2f4;
+        --glow: rgba(224, 38, 30, 0.13);
+        --card: rgba(255, 255, 255, 0.72);
+        --edge: rgba(255, 255, 255, 0.9);
+        --ink: #141416;
+        --mut: #6b6e76;
+        --kick: #b4161b;
+        --btn: #141416;
+        --btn-ink: #fff;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0d0d0f;
+          --glow: rgba(224, 38, 30, 0.24);
+          --card: rgba(26, 27, 31, 0.78);
+          --edge: rgba(255, 255, 255, 0.06);
+          --ink: #ededf0;
+          --mut: #9a9ca4;
+          --kick: #ff6b63;
+          --btn: #f4f4f6;
+          --btn-ink: #141416;
+        }
+      }
+      * { box-sizing: border-box; }
+      html, body { height: 100%; margin: 0; }
+      body {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        background: radial-gradient(900px 600px at 100% 0%, var(--glow), transparent 60%), var(--bg);
+        color: var(--ink);
+        font: 14px/1.5 "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        -webkit-user-select: none;
+        user-select: none;
+      }
+      .card {
+        width: 100%;
+        max-width: 440px;
+        padding: 32px;
+        border-radius: 22px;
+        background: var(--card);
+        border: 1px solid var(--edge);
+        box-shadow: 0 10px 40px rgba(20, 20, 22, 0.08);
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+      .kick {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--kick);
+      }
+      .kick::before { content: ""; width: 8px; height: 8px; background: currentColor; }
+      h1 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
+      p { margin: 0; color: var(--mut); }
+      ul { margin: 0; padding-left: 18px; color: var(--mut); }
+      code { font-size: 12px; color: var(--mut); word-break: break-all; }
+      button {
+        height: 48px;
+        border: 0;
+        border-radius: 999px;
+        background: var(--btn);
+        color: var(--btn-ink);
+        font: inherit;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      button:hover { background: #c8191f; color: #fff; }
+      button:focus-visible { outline: 3px solid #f4a6a8; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <span class="kick">Bağlantı yok</span>
+      <h1>Sunucuya ulaşılamıyor</h1>
+      <p>Detay paneli şu an açılamadı. Şunları kontrol edin:</p>
+      <ul>
+        <li>İnternet bağlantınız açık mı?</li>
+        <li>Şirket VPN'i gerekiyorsa bağlı mı?</li>
+      </ul>
+      <code id="err"></code>
+      <button id="retry" type="button" autofocus>Yeniden dene</button>
+    </main>
+    <script>
+      var q = new URLSearchParams(location.search);
+      var target = q.get("u") || "https://panel.hasdetayaluminyum.com";
+      document.getElementById("err").textContent = q.get("e") || "";
+      function retry() { location.href = target; }
+      document.getElementById("retry").addEventListener("click", retry);
+      // Bağlantı gelince kendiliğinden dene
+      addEventListener("online", retry);
+    </script>
+  </body>
+</html>

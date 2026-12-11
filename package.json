@@ -1,0 +1,23 @@
+{
+  "name": "detay-masaustu",
+  "productName": "Detay",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Detay Alüminyum masaüstü uygulaması (Mac ve Windows)",
+  "author": "Detay Alüminyum",
+  "main": "src/main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "start:local": "DETAY_PANEL_URL=http://localhost:3000 electron .",
+    "dist:mac": "electron-builder --mac --publish never",
+    "dist:mac:unsigned": "electron-builder --mac --publish never -c.mac.identity=- -c.mac.notarize=false",
+    "dist:win": "electron-builder --win --publish never"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0"
+  }
+}

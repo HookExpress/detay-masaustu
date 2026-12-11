@@ -1,0 +1,97 @@
+# Detay masaüstü uygulaması: Mac ve Windows kurulum dosyalarını derler, GitHub sürümüne yükler.
+# Sürüm çıkarmak: package.json "version" artır, sonra
+#   git tag v1.0.1 && git push origin v1.0.1
+# panel.hasdetayaluminyum.com/indir ve kurulu uygulamaların güncellemesi en son sürümü kullanır.
+name: Sürüm
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - os: macos-latest
+            platform: mac
+          - os: windows-latest
+            platform: win
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+
+      - name: Etiket ile sürüm aynı mı
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          want="${GITHUB_REF_NAME#v}"
+          have="$(node -p "require('./package.json').version")"
+          if [ "$want" != "$have" ]; then
+            echo "::error::Etiket $want, package.json $have. İkisi aynı olmalı."
+            exit 1
+          fi
+
+      # Apple sırları varsa Developer ID ile imzalanır ve noterlenir; yoksa geçici imzayla derlenir
+      # (kullanıcı ilk açılışta Sistem Ayarları › Gizlilik ve Güvenlik › "Yine de Aç" der).
+      - name: Mac derle
+        if: matrix.platform == 'mac'
+        env:
+          CSC_LINK: ${{ secrets.MAC_CERT_P12_BASE64 }}
+          CSC_KEY_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          if [ -n "$CSC_LINK" ]; then
+            npx electron-builder --mac --publish never
+          else
+            echo "::warning::Apple sertifikası yok: Mac sürümü geçici imzayla derlendi (noterlenmedi)."
+            unset CSC_LINK CSC_KEY_PASSWORD
+            npx electron-builder --mac --publish never -c.mac.identity=- -c.mac.notarize=false
+          fi
+
+      # Windows: şimdilik imzasız (ilk kurulumda SmartScreen "Ek bilgi › Yine de çalıştır")
+      - name: Windows derle
+        if: matrix.platform == 'win'
+        run: npx electron-builder --win --publish never
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: masaustu-${{ matrix.platform }}
+          if-no-files-found: error
+          path: |
+            dist/*.dmg
+            dist/*.zip
+            dist/*.exe
+            dist/*.blockmap
+            dist/latest*.yml
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: GitHub sürümü oluştur
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la out
+          gh release create "$GITHUB_REF_NAME" out/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Detay ${GITHUB_REF_NAME#v}" \
+            --notes "Detay Alüminyum masaüstü uygulaması. İndirme: https://panel.hasdetayaluminyum.com/indir"
