@@ -5,7 +5,7 @@
 // Panel tarayıcıları dışarıda tutar, yalnız bu uygulamayı içeri alır: tanıma işareti kullanıcı
 // aracısının sonundaki "DetayMasaustu/<sürüm>" (Detay panel deposunda apps/panel/src/lib/desktop.ts ile aynı olmalı).
 
-const { app, BrowserWindow, Menu, dialog, nativeTheme, session, shell } = require("electron");
+const { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, session, shell } = require("electron");
 const fs = require("node:fs");
 const path = require("node:path");
 
@@ -13,6 +13,13 @@ const PANEL_URL = process.env.DETAY_PANEL_URL || "https://panel.hasdetayaluminyu
 const PANEL_ORIGIN = new URL(PANEL_URL).origin;
 const UA_MARK = `DetayMasaustu/${app.getVersion()}`;
 const UPDATE_EVERY_MS = 4 * 60 * 60 * 1000;
+const PRELOAD = path.join(__dirname, "preload.cjs");
+
+// Fiş kâğıtları: A5 yatay (A4'ün yarısı, 210 × 148 mm) ya da A4 dikey
+const PAPERS = {
+  a5: { pageSize: "A5", landscape: true },
+  a4: { pageSize: "A4", landscape: false },
+};
 
 /** @type {BrowserWindow | null} */
 let mainWindow = null;
@@ -39,6 +46,8 @@ function start() {
   ses.setPermissionRequestHandler((wc, permission, callback) => {
     callback(isPanelUrl(wc.getURL()) && allowed.has(permission));
   });
+
+  ipcMain.handle("detay:print", (event, opts) => printPage(event, opts));
 
   Menu.setApplicationMenu(buildMenu());
   createWindow();
@@ -72,6 +81,7 @@ function createWindow() {
       sandbox: true,
       nodeIntegration: false,
       spellcheck: false,
+      preload: PRELOAD,
     },
   });
   if (bounds.maximized) mainWindow.maximize();
@@ -106,7 +116,7 @@ function guardNavigation(contents) {
         action: "allow",
         overrideBrowserWindowOptions: {
           autoHideMenuBar: process.platform !== "darwin",
-          webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false },
+          webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, preload: PRELOAD },
         },
       };
     }
@@ -114,6 +124,27 @@ function guardNavigation(contents) {
     return { action: "deny" };
   });
   contents.on("did-create-window", (child) => guardNavigation(child.webContents));
+}
+
+// --- Yazdırma ---------------------------------------------------------------
+
+/** Paneldeki "Fişi bas": sistemin yazdır penceresi seçilen kâğıt ve yönle açılır */
+function printPage(event, opts) {
+  const paper = PAPERS[opts && opts.paper] || PAPERS.a5;
+  const contents = event.sender;
+  if (!isPanelUrl(event.senderFrame?.url || contents.getURL())) return { ok: false, reason: "origin" };
+  return new Promise((resolve) => {
+    contents.print(
+      {
+        silent: false,
+        printBackground: true,
+        pageSize: paper.pageSize,
+        landscape: paper.landscape,
+        margins: { marginType: "none" },
+      },
+      (ok, reason) => resolve({ ok, reason: reason || undefined }),
+    );
+  });
 }
 
 function isPanelUrl(url) {
