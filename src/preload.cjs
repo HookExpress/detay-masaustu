@@ -1,6 +1,6 @@
 // Panele açılan tek köprü: fişi seçilen kâğıtla yazdırmak (window.detayDesktop.print).
-// Sistemin yazdır penceresi CSS'teki @page boyunu yok sayıp yazıcının varsayılan kâğıdını (A4)
-// seçer; köprü pencereyi panelin istediği kâğıt ve yönle açtırır (panel: apps/panel/src/lib/print-paper.ts).
+// Mac: yazdır penceresi panelin istediği kâğıt ve yönle açılır. Windows: pencere CSS @page boyunu ve
+// istenen kâğıdı yok sayar; fiş seçilmiş yazıcıya doğrudan basılır (main.cjs, panel: apps/panel/src/lib/print-paper.ts).
 
 const { contextBridge, ipcRenderer } = require("electron");
 

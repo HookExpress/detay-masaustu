@@ -17,9 +17,14 @@ const PRELOAD = path.join(__dirname, "preload.cjs");
 
 // Fiş kâğıtları: A5 yatay (A4'ün yarısı, 210 × 148 mm) ya da A4 dikey
 const PAPERS = {
-  a5: { pageSize: "A5", landscape: true },
-  a4: { pageSize: "A4", landscape: false },
+  a5: { pageSize: "A5", landscape: true, label: "A5 fişler (yarım kâğıt)" },
+  a4: { pageSize: "A4", landscape: false, label: "A4 fişler" },
 };
+
+// Windows'un yazdır penceresi uygulamanın istediği kâğıdı yok sayıp yazıcının varsayılanını (A4)
+// seçer; A5 fiş A4 gibi çıkar. Windows'ta fiş pencere açılmadan, seçilmiş yazıcıya istenen kâğıtla
+// basılır. Her kâğıdın yazıcısı ilk baskıda bir kez sorulur, hatırlanır (Dosya › Fiş yazıcılarını değiştir).
+const DIRECT_PRINT = process.platform === "win32";
 
 /** @type {BrowserWindow | null} */
 let mainWindow = null;
@@ -128,22 +133,89 @@ function guardNavigation(contents) {
 
 // --- Yazdırma ---------------------------------------------------------------
 
-/** Paneldeki "Fişi bas": sistemin yazdır penceresi seçilen kâğıt ve yönle açılır */
-function printPage(event, opts) {
-  const paper = PAPERS[opts && opts.paper] || PAPERS.a5;
+/** Paneldeki "Çıktı al": Mac'te yazdır penceresi seçilen kâğıt ve yönle açılır; Windows'ta fiş
+ * pencere açılmadan o kâğıdın yazıcısına basılır */
+async function printPage(event, opts) {
+  const key = opts && PAPERS[opts.paper] ? opts.paper : "a5";
+  const paper = PAPERS[key];
   const contents = event.sender;
   if (!isPanelUrl(event.senderFrame?.url || contents.getURL())) return { ok: false, reason: "origin" };
+  /** @type {Electron.WebContentsPrintOptions} */
+  const options = {
+    silent: false,
+    printBackground: true,
+    pageSize: paper.pageSize,
+    landscape: paper.landscape,
+    margins: { marginType: "none" },
+  };
+  if (DIRECT_PRINT) {
+    const deviceName = await printerFor(key, contents);
+    if (!deviceName) return { ok: false, reason: "cancelled" };
+    options.silent = true;
+    options.deviceName = deviceName;
+  }
   return new Promise((resolve) => {
-    contents.print(
-      {
-        silent: false,
-        printBackground: true,
-        pageSize: paper.pageSize,
-        landscape: paper.landscape,
-        margins: { marginType: "none" },
-      },
-      (ok, reason) => resolve({ ok, reason: reason || undefined }),
-    );
+    contents.print(options, (ok, reason) => resolve({ ok, reason: reason || undefined }));
+  });
+}
+
+const printersFile = () => path.join(app.getPath("userData"), "yazicilar.json");
+
+/** Kâğıt → yazıcı adı ({ a5: "...", a4: "..." }) */
+function readPrinters() {
+  try {
+    return JSON.parse(fs.readFileSync(printersFile(), "utf8")) || {};
+  } catch {
+    return {};
+  }
+}
+
+function savePrinters(map) {
+  try {
+    fs.writeFileSync(printersFile(), JSON.stringify(map));
+  } catch {
+    // yazılamazsa bir sonraki baskıda yine sorulur
+  }
+}
+
+/** Kâğıdın kayıtlı yazıcısı (hâlâ kuruluysa); yoksa kullanıcıya sorulur */
+async function printerFor(key, contents) {
+  const printers = await contents.getPrintersAsync();
+  const saved = readPrinters()[key];
+  if (saved && printers.some((p) => p.name === saved)) return saved;
+  const win = BrowserWindow.fromWebContents(contents) || undefined;
+  if (printers.length === 0) {
+    await dialog.showMessageBox(win, {
+      type: "warning",
+      message: "Yazıcı bulunamadı",
+      detail: "Bilgisayara kurulu yazıcı yok. Yazıcıyı Windows ayarlarından ekleyip yeniden deneyin.",
+    });
+    return null;
+  }
+  const list = printers.slice(0, 10);
+  const { response } = await dialog.showMessageBox(win, {
+    type: "question",
+    title: "Fiş yazıcısı",
+    message: `${PAPERS[key].label} hangi yazıcıdan çıksın?`,
+    detail:
+      "Seçim hatırlanır: fiş her seferinde bu yazıcıya, doğru kâğıtla, pencere açılmadan basılır. " +
+      "Değiştirmek için: Dosya › Fiş yazıcılarını değiştir.",
+    buttons: [...list.map((p) => p.displayName || p.name), "Vazgeç"],
+    cancelId: list.length,
+  });
+  if (response >= list.length) return null;
+  const name = list[response].name;
+  savePrinters({ ...readPrinters(), [key]: name });
+  return name;
+}
+
+/** Menü: kayıtlı fiş yazıcılarını unutur; sonraki baskıda yeniden sorulur */
+function resetPrinters() {
+  savePrinters({});
+  dialog.showMessageBox(mainWindow || undefined, {
+    type: "info",
+    message: "Fiş yazıcıları sıfırlandı",
+    detail: "Bir sonraki A4 ve A5 baskısında yazıcı yeniden sorulacak.",
   });
 }
 
@@ -221,6 +293,7 @@ function buildMenu() {
     template.push({
       label: "Dosya",
       submenu: [
+        { label: "Fiş yazıcılarını değiştir…", click: () => resetPrinters() },
         { label: "Güncellemeleri denetle…", click: () => checkUpdatesManually() },
         { type: "separator" },
         { role: "quit", label: "Çıkış" },
